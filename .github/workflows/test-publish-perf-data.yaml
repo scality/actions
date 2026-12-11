@@ -1,0 +1,121 @@
+name: Test publish-perf-data
+
+on:
+  pull_request:
+    paths:
+      - 'publish-perf-data/**'
+      - '.github/workflows/test-publish-perf-data.yaml'
+
+jobs:
+  publish:
+    name: Publishes to a fake hub
+    runs-on: ubuntu-latest
+    permissions:
+      # The action fetches a real token; the fake hub only checks one is sent.
+      id-token: write
+      contents: read
+    env:
+      HUB: http://127.0.0.1:8080
+      RECORD: ${{ github.workspace }}/record
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Start the fake hub
+        run: |
+          python3 publish-perf-data/tests/fake-hub.py 8080 "$RECORD" &
+          for _ in $(seq 20); do
+            curl -sf "$HUB/healthz" && exit 0
+            sleep 0.5
+          done
+          exit 1
+
+      - name: Write the envelopes
+        run: |
+          for scenario in nominal no_trend rejected; do
+            printf '{"format_version":1,"run":{"scenario":"%s"},"metrics":[]}\n' \
+              "$scenario" > "$scenario.json"
+          done
+
+      - name: Publish
+        id: nominal
+        uses: ./publish-perf-data
+        with:
+          envelope: nominal.json
+          url: ${{ env.HUB }}
+          trend-query: metric=perf.put_ops_per_sec&last=20
+          trend-output: charts/nominal.png
+
+      - name: Check the run was published and its chart fetched
+        run: |
+          test '${{ steps.nominal.outputs.run-id }}' = 42
+          test '${{ steps.nominal.outputs.trend-png }}' = charts/nominal.png
+          head -c 4 charts/nominal.png | grep -q PNG
+          cmp nominal.json "$RECORD/nominal.json"
+          grep -q '^Bearer .' "$RECORD/nominal.auth"
+          test "$(cat "$RECORD/trend-42.query")" = 'metric=perf.put_ops_per_sec&last=20'
+
+      # A chart the hub cannot draw must not fail a run that was published.
+      - name: Publish a run without a chart
+        id: no_trend
+        uses: ./publish-perf-data
+        with:
+          envelope: no_trend.json
+          url: ${{ env.HUB }}
+          trend-output: charts/no_trend.png
+
+      - name: Check the run was published without a chart
+        run: |
+          test '${{ steps.no_trend.outcome }}' = success
+          test '${{ steps.no_trend.outputs.run-id }}' = 43
+          test -z '${{ steps.no_trend.outputs.trend-png }}'
+          test ! -e charts/no_trend.png
+
+      - name: Publish without asking for the chart
+        id: skip_trend
+        uses: ./publish-perf-data
+        with:
+          envelope: nominal.json
+          url: ${{ env.HUB }}
+          trend: false
+          trend-output: charts/skipped.png
+
+      - name: Check no chart was fetched
+        run: |
+          test '${{ steps.skip_trend.outputs.run-id }}' = 42
+          test -z '${{ steps.skip_trend.outputs.trend-png }}'
+          test ! -e charts/skipped.png
+
+      - name: Publish an envelope the hub rejects
+        id: rejected
+        continue-on-error: true
+        uses: ./publish-perf-data
+        with:
+          envelope: rejected.json
+          url: ${{ env.HUB }}
+
+      - name: Check the step failed
+        run: test '${{ steps.rejected.outcome }}' = failure
+
+  no-id-token:
+    name: A job without id-token permission fails the step
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Write an envelope
+        run: echo '{}' > run.json
+
+      - name: Publish
+        id: publish
+        continue-on-error: true
+        uses: ./publish-perf-data
+        with:
+          envelope: run.json
+          url: http://127.0.0.1:9
+
+      - name: Check the step failed
+        run: test '${{ steps.publish.outcome }}' = failure
