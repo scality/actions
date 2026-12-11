@@ -1,0 +1,70 @@
+name: "publish perf data"
+description: 'Publish a run to perf-data-hub with GitHub OIDC and fetch its trend chart'
+
+# The job calling this action needs `permissions: id-token: write`: the token
+# is minted by GitHub for this job, so there is no secret to pass. The
+# repository must also be on the hub's allowlist, or the publish answers 403.
+# See https://github.com/scality/devdocs/blob/main/docs/tools/perf-data-hub/README.md
+#
+# Needs bash, curl and python3 on the runner or in the job's container.
+
+inputs:
+  envelope:
+    description: |
+      Path to the ingestion envelope (JSON) to publish. Its schema is served
+      by the hub at /api/v1/schema.
+    required: true
+
+  url:
+    description: Base URL of the hub.
+    default: https://perf-data-hub.scality.net
+
+  audience:
+    description: |
+      Audience requested for the OIDC token. Must match the hub's
+      PDH_OIDC_AUDIENCE, or the token is rejected.
+    default: perf-data-hub
+
+  trend:
+    description: |
+      Fetch the run's trend chart (/api/v1/runs/<id>/trend.png) once it is
+      published. A failure to fetch it is a warning, not an error: the run is
+      published either way.
+    default: "true"
+
+  trend-query:
+    description: |
+      Query string for the trend chart, without the leading `?`. For example
+      `metric=perf.put_ops_per_sec&metric=perf.get_ops_per_sec&last=20`.
+      Empty charts every numeric perf metric of the run, up to 12.
+    default: ""
+
+  trend-output:
+    description: |
+      Where to write the trend chart. Give each call its own path when a
+      workflow publishes several runs, e.g. per matrix leg.
+    default: perf-trend.png
+
+outputs:
+  run-id:
+    description: Id the hub gave the published run.
+    value: ${{ steps.publish.outputs.run-id }}
+
+  trend-png:
+    description: Path to the trend chart, or empty when it could not be fetched.
+    value: ${{ steps.publish.outputs.trend-png }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Publish to perf-data-hub
+      id: publish
+      shell: bash
+      env:
+        ENVELOPE: ${{ inputs.envelope }}
+        PDH_URL: ${{ inputs.url }}
+        AUDIENCE: ${{ inputs.audience }}
+        TREND: ${{ inputs.trend }}
+        TREND_QUERY: ${{ inputs.trend-query }}
+        TREND_OUTPUT: ${{ inputs.trend-output }}
+      run: ${GITHUB_ACTION_PATH}/publish.sh
