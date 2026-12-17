@@ -118,9 +118,11 @@ if _ring_major > 9:
 if _ring_major < 10:
     OS += ("rhel8", "rocky8")
 
-# scalityos or scalityos-X.Y or scalityos-X.Y-N or scalityos-X.Y-N.build_id
+# scalityos or scalityos-X.Y or scalityos-X.Y-N or scalityos-X.Y-N.SHA or
+# scalityos-X.Y-N.SHA_BUILD. A development build AMI is
+# scalityos-X.Y-N.<sha8>_<build>.
 SCALITYOS_VERSION_REGEX = re.compile(
-  r'^(?P<name>scalityos)(-(?P<ver>\d+[.]\d+(-\d+([.][a-f0-9]{8})?)?))?$'
+  r'^(?P<name>scalityos)(-(?P<ver>\d+[.]\d+(-\d+([.][a-f0-9]{8}(_\d+)?)?)?))?$'
 )
 
 # adi-X.Y.Z or adi-X.Y.Z.SHA or adi-X.Y.Z.SHA_BUILD or adi-X.Y.Z_pwN or
@@ -133,7 +135,8 @@ ADI_OS_REGEX = re.compile(
 def is_valid_os(os_name):
     """
     Check if os_name is a valid OS.
-    Handles scalityos variants: scalityos, scalityos-X.Y, scalityos-X.Y-N, scalityos-X.Y-N.build_id
+    Handles scalityos variants: scalityos, scalityos-X.Y, scalityos-X.Y-N, scalityos-X.Y-N.SHA,
+    scalityos-X.Y-N.SHA_BUILD
     Handles ADI variants: adi-X.Y.Z, adi-X.Y.Z.SHA, adi-X.Y.Z.SHA_BUILD, adi-X.Y.Z_pwN, adi-X.Y.Z_rcN
     """
     if os_name in OS:

@@ -200,6 +200,27 @@ def test_adi_os_name(os_name, matches):
         assert _split_os_minor(os_name) == (os_name, None)
 
 
+SCALITYOS_OS_NAME_CASES = [
+    ("scalityos", True),
+    ("scalityos-9.8", True),
+    ("scalityos-9.8-7", True),
+    ("scalityos-9.8-9.ee6061df", True),
+    # ScalityOS development build AMI: scalityos-X.Y-N.<sha8>_<build number>
+    ("scalityos-9.8-9.ee6061df_39", True),
+    ("scalityos-9.8-9.ee6061df_x", False),
+    ("scalityos-9.8-9.ee6061d_39", False),
+    ("scalityos-9.8-9_39", False),
+    ("scalityos-9", False),
+]
+
+
+@pytest.mark.parametrize("os_name,matches", SCALITYOS_OS_NAME_CASES,
+                         ids=[c[0] for c in SCALITYOS_OS_NAME_CASES])
+def test_scalityos_os_name(os_name, matches):
+    assert bool(ac.SCALITYOS_VERSION_REGEX.match(os_name)) is matches
+    assert ac.is_scality_managed_os(os_name) is matches
+
+
 # Real platform_name snapshot tags (from live AWS). Bare-major tags (redhat9,
 # rocky9) count as minor 0; two non-GA redhat9.6 tags test suffix filtering.
 SNAPSHOTS = [
