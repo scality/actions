@@ -176,6 +176,30 @@ def test_split_os_minor(os_name, expected):
     assert _split_os_minor(os_name) == expected
 
 
+ADI_OS_NAME_CASES = [
+    ("adi-1.1.0", True),
+    ("adi-1.2.0_rc1", True),
+    ("adi-1.2.0_pw3", True),
+    ("adi-1.2.0.d82cca92", True),
+    # ADI development build AMI: adi-X.Y.Z.<sha8>_<build number>
+    ("adi-1.2.0.9e835dbd_180", True),
+    ("adi-1.2.0.9e835dbd.180", False),
+    ("adi-1.2.0.9e835dbd_x", False),
+    ("adi-1.2.0_180", False),
+    ("adi-1.2", False),
+    ("adi-foo", False),
+]
+
+
+@pytest.mark.parametrize("os_name,matches", ADI_OS_NAME_CASES,
+                         ids=[c[0] for c in ADI_OS_NAME_CASES])
+def test_adi_os_name(os_name, matches):
+    assert bool(ac.ADI_OS_REGEX.match(os_name)) is matches
+    assert ac.is_scality_managed_os(os_name) is matches
+    if matches:
+        assert _split_os_minor(os_name) == (os_name, None)
+
+
 # Real platform_name snapshot tags (from live AWS). Bare-major tags (redhat9,
 # rocky9) count as minor 0; two non-GA redhat9.6 tags test suffix filtering.
 SNAPSHOTS = [
