@@ -194,6 +194,8 @@ ADI_OS_NAME_CASES = [
 @pytest.mark.parametrize("os_name,matches", ADI_OS_NAME_CASES,
                          ids=[c[0] for c in ADI_OS_NAME_CASES])
 def test_adi_os_name(os_name, matches):
+    """An ADI AMI name is Scality-managed and keeps its full name as the OS,
+    including a development build name with an _<build number> suffix."""
     assert bool(ac.ADI_OS_REGEX.match(os_name)) is matches
     assert ac.is_scality_managed_os(os_name) is matches
     if matches:
@@ -217,6 +219,8 @@ SCALITYOS_OS_NAME_CASES = [
 @pytest.mark.parametrize("os_name,matches", SCALITYOS_OS_NAME_CASES,
                          ids=[c[0] for c in SCALITYOS_OS_NAME_CASES])
 def test_scalityos_os_name(os_name, matches):
+    """A ScalityOS AMI name is Scality-managed, including a development build
+    name with an _<build number> suffix after the 8-character sha."""
     assert bool(ac.SCALITYOS_VERSION_REGEX.match(os_name)) is matches
     assert ac.is_scality_managed_os(os_name) is matches
 
