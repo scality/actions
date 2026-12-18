@@ -176,6 +176,55 @@ def test_split_os_minor(os_name, expected):
     assert _split_os_minor(os_name) == expected
 
 
+ADI_OS_NAME_CASES = [
+    ("adi-1.1.0", True),
+    ("adi-1.2.0_rc1", True),
+    ("adi-1.2.0_pw3", True),
+    ("adi-1.2.0.d82cca92", True),
+    # ADI development build AMI: adi-X.Y.Z.<sha8>_<build number>
+    ("adi-1.2.0.9e835dbd_180", True),
+    ("adi-1.2.0.9e835dbd.180", False),
+    ("adi-1.2.0.9e835dbd_x", False),
+    ("adi-1.2.0_180", False),
+    ("adi-1.2", False),
+    ("adi-foo", False),
+]
+
+
+@pytest.mark.parametrize("os_name,matches", ADI_OS_NAME_CASES,
+                         ids=[c[0] for c in ADI_OS_NAME_CASES])
+def test_adi_os_name(os_name, matches):
+    """An ADI AMI name is Scality-managed and keeps its full name as the OS,
+    including a development build name with an _<build number> suffix."""
+    assert bool(ac.ADI_OS_REGEX.match(os_name)) is matches
+    assert ac.is_scality_managed_os(os_name) is matches
+    if matches:
+        assert _split_os_minor(os_name) == (os_name, None)
+
+
+SCALITYOS_OS_NAME_CASES = [
+    ("scalityos", True),
+    ("scalityos-9.8", True),
+    ("scalityos-9.8-7", True),
+    ("scalityos-9.8-9.ee6061df", True),
+    # ScalityOS development build AMI: scalityos-X.Y-N.<sha8>_<build number>
+    ("scalityos-9.8-9.ee6061df_39", True),
+    ("scalityos-9.8-9.ee6061df_x", False),
+    ("scalityos-9.8-9.ee6061d_39", False),
+    ("scalityos-9.8-9_39", False),
+    ("scalityos-9", False),
+]
+
+
+@pytest.mark.parametrize("os_name,matches", SCALITYOS_OS_NAME_CASES,
+                         ids=[c[0] for c in SCALITYOS_OS_NAME_CASES])
+def test_scalityos_os_name(os_name, matches):
+    """A ScalityOS AMI name is Scality-managed, including a development build
+    name with an _<build number> suffix after the 8-character sha."""
+    assert bool(ac.SCALITYOS_VERSION_REGEX.match(os_name)) is matches
+    assert ac.is_scality_managed_os(os_name) is matches
+
+
 # Real platform_name snapshot tags (from live AWS). Bare-major tags (redhat9,
 # rocky9) count as minor 0; two non-GA redhat9.6 tags test suffix filtering.
 SNAPSHOTS = [
